@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banker's Algorithm - Safe State & Resource Requests</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 { color: #333; margin-bottom: 10px; }
+        .subtitle { color: #666; margin-bottom: 30px; border-bottom: 2px solid #667eea; padding-bottom: 15px; }
+        .config-panel {
+            background: #f0f4f8;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+        .input-group { display: flex; flex-direction: column; gap: 8px; }
+        .input-group label { font-weight: bold; color: #555; }
+        .input-group input { padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; width: 150px; }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        button:hover { background: #5a67d8; transform: scale(1.02); }
+        .btn-check { background: #48bb78; }
+        .btn-check:hover { background: #38a169; }
+        .btn-request { background: #ed8936; }
+        .btn-request:hover { background: #dd6b20; }
+        .matrix-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            overflow-x: auto;
+        }
+        .matrix-title { font-size: 20px; font-weight: bold; margin-bottom: 15px; color: #333; }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        th { background: #667eea; color: white; }
+        input.matrix-input {
+            width: 70px;
+            padding: 8px;
+            text-align: center;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .available-row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 10px; }
+        .avail-item {
+            background: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+        }
+        .avail-item input { width: 80px; padding: 8px; margin-left: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        .result-area {
+            background: #f0f4f8;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+        .need-matrix { margin: 15px 0; overflow-x: auto; }
+        .safe { background: #c6f6d5; color: #22543d; padding: 15px; border-radius: 10px; margin-top: 15px; }
+        .unsafe { background: #fed7d7; color: #742a2a; padding: 15px; border-radius: 10px; margin-top: 15px; }
+        .sequence { font-family: monospace; font-size: 18px; font-weight: bold; margin-top: 10px; }
+        hr { margin: 20px 0; }
+        .request-panel {
+            background: #fef5e7;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 25px;
+            border: 2px solid #ed8936;
+        }
+        .request-title { font-size: 18px; font-weight: bold; color: #c05621; margin-bottom: 15px; }
+        .request-inputs { display: flex; gap: 15px; flex-wrap: wrap; align-items: center; margin-bottom: 15px; }
+        .request-inputs input { padding: 10px; border: 2px solid #ddd; border-radius: 8px; width: 100px; }
+        .request-buttons { display: flex; gap: 10px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏦 Banker's Algorithm</h1>
+        <div class="subtitle">Deadlock Avoidance - Check Safe State & Handle Resource Requests</div>
+
+        <div class="config-panel">
+            <div class="input-group">
+                <label>🔢 Number of Processes:</label>
+                <input type="number" id="numProc" min="1" max="10" value="5">
+            </div>
+            <div class="input-group">
+                <label>📦 Number of Resource Types:</label>
+                <input type="number" id="numRes" min="1" max="10" value="3">
+            </div>
+            <button id="initBtn">🔄 Initialize Tables</button>
+            <button id="checkBtn" class="btn-check">⚖️ CHECK SAFE STATE</button>
+        </div>
+
+        <div class="request-panel">
+            <div class="request-title">📨 REQUEST ADDITIONAL RESOURCES</div>
+            <div class="request-inputs">
+                <select id="requestProcess" style="padding: 10px; border-radius: 8px; border: 2px solid #ddd;"></select>
+                <span>Request vector:</span>
+                <div id="requestVectorInputs"></div>
+            </div>
+            <div class="request-buttons">
+                <button id="requestBtn" class="btn-request">📤 Submit Request</button>
+                <button id="resetRequestBtn" style="background:#718096;">Reset Request Form</button>
+            </div>
+            <div id="requestResult" style="margin-top: 15px; font-size: 14px;"></div>
+        </div>
+
+        <div class="matrix-section">
+            <div class="matrix-title">📌 Allocation Matrix (Resources currently held)</div>
+            <div id="allocTable"></div>
+        </div>
+
+        <div class="matrix-section">
+            <div class="matrix-title">📈 Maximum Matrix (Maximum resources needed)</div>
+            <div id="maxTable"></div>
+        </div>
+
+        <div class="matrix-section">
+            <div class="matrix-title">💾 Available Resources (Free resources)</div>
+            <div id="availInputs"></div>
+        </div>
+
+        <div class="result-area">
+            <div class="matrix-title">📊 Need Matrix (Max - Allocation)</div>
+            <div id="needMatrixDisplay">Click "CHECK SAFE STATE" to see Need Matrix</div>
+            <hr>
+            <div id="resultDisplay"></div>
+        </div>
+    </div>
+
+    <script>
+        let processes = 5;
+        let resources = 3;
+
+        function createTables() {
+            processes = parseInt(document.getElementById('numProc').value);
+            resources = parseInt(document.getElementById('numRes').value);
+
+            let processSelect = document.getElementById('requestProcess');
+            processSelect.innerHTML = '';
+            for (let i = 0; i < processes; i++) {
+                processSelect.innerHTML += `<option value="${i}">Process P${i}</option>`;
+            }
+
+            let requestDiv = document.getElementById('requestVectorInputs');
+            requestDiv.innerHTML = '';
+            for (let j = 0; j < resources; j++) {
+                requestDiv.innerHTML += `<input type="number" id="req_${j}" placeholder="R${j+1}" value="0" step="1" style="width:70px; padding:8px;">`;
+            }
+
+            let allocHtml = '<table><thead><tr><th>Process / Resource</th>';
+            for (let j = 0; j < resources; j++) allocHtml += `<th>R${j+1}</th>`;
+            allocHtml += '</tr></thead><tbody>';
+            for (let i = 0; i < processes; i++) {
+                allocHtml += `<tr><td style="background:#e2e8f0; font-weight:bold;">P${i}</td>`;
+                for (let j = 0; j < resources; j++) {
+                    allocHtml += `<td><input type="number" class="matrix-input alloc" data-p="${i}" data-r="${j}" value="0" step="1"></td>`;
+                }
+                allocHtml += '</tr>';
+            }
+            allocHtml += '</tbody></table>';
+            document.getElementById('allocTable').innerHTML = allocHtml;
+
+            let maxHtml = '<table><thead><tr><th>Process / Resource</th>';
+            for (let j = 0; j < resources; j++) maxHtml += `<th>R${j+1}</th>`;
+            maxHtml += '</tr></thead><tbody>';
+            for (let i = 0; i < processes; i++) {
+                maxHtml += `<tr><td style="background:#e2e8f0; font-weight:bold;">P${i}</td>`;
+                for (let j = 0; j < resources; j++) {
+                    maxHtml += `<td><input type="number" class="matrix-input max" data-p="${i}" data-r="${j}" value="0" step="1"></td>`;
+                }
+                maxHtml += '</tr>';
+            }
+            maxHtml += '</tbody></table>';
+            document.getElementById('maxTable').innerHTML = maxHtml;
+
+            let availHtml = '<div class="available-row">';
+            for (let j = 0; j < resources; j++) {
+                availHtml += `<div class="avail-item">R${j+1}: <input type="number" id="avail_${j}" value="0" step="1"></div>`;
+            }
+            availHtml += '</div>';
+            document.getElementById('availInputs').innerHTML = availHtml;
+
+            if (processes === 5 && resources === 3) loadExample();
+        }
+
+        function loadExample() {
+            const allocData = [[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]];
+            for (let i = 0; i < 5; i++)
+                for (let j = 0; j < 3; j++) {
+                    let inp = document.querySelector(`.alloc[data-p="${i}"][data-r="${j}"]`);
+                    if (inp) inp.value = allocData[i][j];
+                }
+            const maxData = [[7,5,3],[3,2,2],[9,0,2],[2,2,2],[4,3,3]];
+            for (let i = 0; i < 5; i++)
+                for (let j = 0; j < 3; j++) {
+                    let inp = document.querySelector(`.max[data-p="${i}"][data-r="${j}"]`);
+                    if (inp) inp.value = maxData[i][j];
+                }
+            document.getElementById('avail_0').value = 3;
+            document.getElementById('avail_1').value = 3;
+            document.getElementById('avail_2').value = 2;
+        }
+
+        function readData() {
+            let alloc = [], max = [];
+            for (let i = 0; i < processes; i++) {
+                alloc[i] = [];
+                max[i] = [];
+                for (let j = 0; j < resources; j++) {
+                    let allocVal = document.querySelector(`.alloc[data-p="${i}"][data-r="${j}"]`);
+                    let maxVal = document.querySelector(`.max[data-p="${i}"][data-r="${j}"]`);
+                    alloc[i][j] = allocVal ? parseInt(allocVal.value) || 0 : 0;
+                    max[i][j] = maxVal ? parseInt(maxVal.value) || 0 : 0;
+                }
+            }
+            let avail = [];
+            for (let j = 0; j < resources; j++) {
+                let availInput = document.getElementById(`avail_${j}`);
+                avail[j] = availInput ? parseInt(availInput.value) || 0 : 0;
+            }
+            return { alloc, max, avail };
+        }
+
+        function calculateNeed(max, alloc) {
+            let need = [];
+            for (let i = 0; i < processes; i++) {
+                need[i] = [];
+                for (let j = 0; j < resources; j++) {
+                    need[i][j] = max[i][j] - alloc[i][j];
+                }
+            }
+            return need;
+        }
+
+        function displayNeed(need) {
+            if (!need || need.length === 0) {
+                document.getElementById('needMatrixDisplay').innerHTML = 'No data';
+                return;
+            }
+            let html = '<table border="1" style="border-collapse: collapse; width: 100%;">';
+            html += '<thead><tr><th>Process</th>';
+            for (let j = 0; j < resources; j++) html += `<th>R${j+1}</th>`;
+            html += '</tr></thead><tbody>';
+            for (let i = 0; i < processes; i++) {
+                html += `<tr><td style="background:#e2e8f0; font-weight:bold;">P${i}</td>`;
+                for (let j = 0; j < resources; j++) html += `<td>${need[i][j]}</td>`;
+                html += '</tr>';
+            }
+            html += '</tbody></table>';
+            document.getElementById('needMatrixDisplay').innerHTML = html;
+        }
+
+        function updateNeedAndDisplay() {
+            const { alloc, max } = readData();
+            let need = calculateNeed(max, alloc);
+            displayNeed(need);
+            return need;
+        }
+
+        function checkSafeStateFromData(alloc, max, avail, need) {
+            for (let i = 0; i < processes; i++)
+                for (let j = 0; j < resources; j++)
+                    if (need[i][j] < 0) return { safe: false, sequence: [], error: "Max < Allocation" };
+
+            let work = [...avail];
+            let finish = new Array(processes).fill(false);
+            let safeSeq = [];
+
+            for (let count = 0; count < processes; count++) {
+                let found = false;
+                for (let p = 0; p < processes; p++) {
+                    if (!finish[p]) {
+                        let canAllocate = true;
+                        for (let j = 0; j < resources; j++) if (need[p][j] > work[j]) { canAllocate = false; break; }
+                        if (canAllocate) {
+                            for (let j = 0; j < resources; j++) work[j] += alloc[p][j];
+                            safeSeq.push(p);
+                            finish[p] = true;
+                            found = true;
+                        }
+                    }
+                }
+                if (!found) break;
+            }
+            return { safe: finish.every(f => f === true), sequence: safeSeq, error: null };
+        }
+
+        function checkSafeState() {
+            const { alloc, max, avail } = readData();
+            let need = calculateNeed(max, alloc);
+            displayNeed(need);
+            let result = checkSafeStateFromData(alloc, max, avail, need);
+            if (result.error) {
+                document.getElementById('resultDisplay').innerHTML = `<div class="unsafe">❌ ERROR: ${result.error}</div>`;
+                return;
+            }
+            if (result.safe) {
+                let seqString = result.sequence.map(p => `P${p}`).join(' → ');
+                document.getElementById('resultDisplay').innerHTML = `<div class="safe">✅ SAFE STATE!<br><br>📌 Safe Sequence:<br><div class="sequence">${seqString}</div></div>`;
+            } else {
+                document.getElementById('resultDisplay').innerHTML = `<div class="unsafe">⚠️ UNSAFE STATE!<br><br>❌ No safe sequence exists.</div>`;
+            }
+        }
+
+        function handleRequest() {
+            let { alloc, max, avail } = readData();
+            let need = calculateNeed(max, alloc);
+            displayNeed(need);
+            let processId = parseInt(document.getElementById('requestProcess').value);
+            let request = [];
+            for (let j = 0; j < resources; j++) request.push(parseInt(document.getElementById(`req_${j}`).value) || 0);
+
+            // Check Request <= Need
+            for (let j = 0; j < resources; j++) {
+                if (request[j] > need[processId][j]) {
+                    document.getElementById('requestResult').innerHTML = `<div style="background:#fed7d7; padding:10px; border-radius:8px; color:#742a2a;">❌ REQUEST DENIED! Request exceeds Need. Need[P${processId}] = [${need[processId].join(', ')}]</div>`;
+                    return;
+                }
+            }
+            // Check Request <= Available
+            for (let j = 0; j < resources; j++) {
+                if (request[j] > avail[j]) {
+                    document.getElementById('requestResult').innerHTML = `<div style="background:#fed7d7; padding:10px; border-radius:8px; color:#742a2a;">❌ REQUEST DENIED! Not enough resources. Available = [${avail.join(', ')}]</div>`;
+                    return;
+                }
+            }
+            // Simulate allocation
+            let newAlloc = alloc.map(row => [...row]);
+            let newAvail = [...avail];
+            let newNeed = need.map(row => [...row]);
+            for (let j = 0; j < resources; j++) {
+                newAlloc[processId][j] += request[j];
+                newAvail[j] -= request[j];
+                newNeed[processId][j] -= request[j];
+            }
+            let safety = checkSafeStateFromData(newAlloc, max, newAvail, newNeed);
+            if (safety.safe) {
+                // Actually grant request
+                for (let j = 0; j < resources; j++) {
+                    let inp = document.querySelector(`.alloc[data-p="${processId}"][data-r="${j}"]`);
+                    if (inp) inp.value = newAlloc[processId][j];
+                    let availInp = document.getElementById(`avail_${j}`);
+                    if (availInp) availInp.value = newAvail[j];
+                }
+                updateNeedAndDisplay();
+                let seqString = safety.sequence.map(p => `P${p}`).join(' → ');
+                document.getElementById('requestResult').innerHTML = `<div style="background:#c6f6d5; padding:10px; border-radius:8px; color:#22543d;">✅ REQUEST GRANTED! Resources allocated to P${processId}.<br>Safe sequence after request: ${seqString}</div>`;
+                checkSafeState(); // refresh safety result
+            } else {
+                document.getElementById('requestResult').innerHTML = `<div style="background:#fed7d7; padding:10px; border-radius:8px; color:#742a2a;">⏸️ REQUEST DEFERRED! Granting would lead to UNSAFE state. Process P${processId} must wait.</div>`;
+            }
+        }
+
+        function resetRequestForm() {
+            for (let j = 0; j < resources; j++) {
+                let inp = document.getElementById(`req_${j}`);
+                if (inp) inp.value = 0;
+            }
+            document.getElementById('requestResult').innerHTML = '';
+        }
+
+        document.getElementById('initBtn').addEventListener('click', () => {
+            createTables();
+            document.getElementById('resultDisplay').innerHTML = '';
+            document.getElementById('requestResult').innerHTML = '';
+            document.getElementById('needMatrixDisplay').innerHTML = 'Click "CHECK SAFE STATE" to see Need Matrix';
+        });
+        document.getElementById('checkBtn').addEventListener('click', checkSafeState);
+        document.getElementById('requestBtn').addEventListener('click', handleRequest);
+        document.getElementById('resetRequestBtn').addEventListener('click', resetRequestForm);
+        createTables();
+    </script>
+</body>
+</html>
